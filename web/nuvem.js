@@ -40,10 +40,13 @@ const Nuvem=(()=>{
 
   // --- um arquivo do repositório ----------------------------------------------------
   class Arquivo{
-    constructor(nome){this.nome=nome;this.dados=null;this.sha=null;this.pendentes=[];this.timer=null;this.enviando=false;this.lendo=null}
+    constructor(nome){this.nome=nome;this.dados=null;this.sha=null;this.pendentes=[];this.timer=null;this.enviando=false;this.lendo=null;this.base={}}
+    // O valor de cada chave como a nuvem tinha da última vez que esta aba leu ou gravou.
+    // Serve para saber se OUTRA máquina mexeu na mesma chave enquanto esta aba estava aberta.
+    static fotografar(lista){const f={};for(const r of lista)if(r&&r.chave!=null)f[r.chave]=r.valor;return f}
     async ler(){
       const r=await github('GET',`/contents/${this.nome}?ref=${RAMO}`);
-      if(r.status===404){this.sha=null;return []}
+      if(r.status===404){this.sha=null;this.base={};return []}
       if(!r.ok)throw new Error(`Não consegui ler ${this.nome} (${r.status}).`);
       const j=await r.json();
       let conteudo=j.content;
@@ -51,7 +54,15 @@ const Nuvem=(()=>{
         const b=await github('GET',`/git/blobs/${j.sha}`);conteudo=(await b.json()).content;
       }
       this.sha=j.sha;
-      return JSON.parse(deBase64(conteudo||'')||'[]');
+      const lista=JSON.parse(deBase64(conteudo||'')||'[]');
+      this.base=Arquivo.fotografar(lista);
+      return lista;
+    }
+    // A nuvem mudou desde que esta aba leu ou gravou? (compara só o sha do arquivo)
+    async mudouNaNuvem(){
+      const r=await github('GET',`/contents/${this.nome}?ref=${RAMO}`);
+      if(!r.ok)return false;
+      return (await r.json()).sha!==this.sha;
     }
     async obter(){
       if(this.dados)return this.dados;
@@ -67,18 +78,29 @@ const Nuvem=(()=>{
       this.enviando=true;
       const lote=this.pendentes.length;
       try{
+        const enviado=Arquivo.fotografar(this.dados);
         const r=await github('PUT',`/contents/${this.nome}`,{
           message:`${this.nome.replace('.json','')}: ${lote} ${lote===1?'mudança':'mudanças'} (${agora().replace('T',' ')})`,
           content:emBase64(JSON.stringify(this.dados,null,1)+'\n'),branch:RAMO,...(this.sha?{sha:this.sha}:{})});
         if(r.status===409||r.status===422){
           // Outra máquina gravou no meio: lê de novo e reaplica o que ainda não subiu daqui.
           if(tentativa>=3)throw new Error('O arquivo mudou em outra máquina várias vezes seguidas.');
+          const baseAntiga=this.base;
           const frescos=await this.ler();
+          // Cada chave (a lista de cards, a de projetos...) vai inteira. Se a outra máquina
+          // mexeu na MESMA chave, reaplicar a daqui apagaria o trabalho dela — foi o que
+          // aconteceu em 02/12/2026, quando uma aba aberta desde a véspera regravou a lista
+          // de cards de 05h38 por cima do dia inteiro. Nesse caso esta aba está velha: ela
+          // descarta a mudança dela e recarrega com o que está na nuvem.
+          const emConflito=[...new Set(this.pendentes.map(m=>m.chave).filter(k=>k!=null))]
+            .filter(k=>(frescos.find(x=>x.chave===k)||{}).valor!==baseAntiga[k]);
+          if(emConflito.length){abaDesatualizada();return}
           this.pendentes.forEach(m=>m(frescos));this.dados.splice(0,this.dados.length,...frescos);
           this.enviando=false;return this.enviar(tentativa+1);
         }
         if(!r.ok)throw new Error(`O GitHub recusou a gravação de ${this.nome} (${r.status}).`);
         this.sha=(await r.json()).content.sha;
+        this.base=enviado;
         this.pendentes.splice(0,lote);
       }catch(erro){
         if(erro instanceof ChaveInvalida){pedirLoginDeNovo(erro.message);return}
@@ -92,6 +114,34 @@ const Nuvem=(()=>{
   const arquivos={};
   const arquivo=nome=>arquivos[nome]??=new Arquivo(nome);
   const algumPendente=()=>Object.values(arquivos).some(a=>a.pendentes.length||a.enviando);
+
+  // --- aba velha ---------------------------------------------------------------------
+  // Esta aba ficou para trás (outra máquina ou aba gravou a mesma coisa depois que ela
+  // abriu): joga fora o que ela ia gravar e recarrega com o que está na nuvem.
+  function abaDesatualizada(){
+    for(const a of Object.values(arquivos)){a.pendentes.length=0;clearTimeout(a.timer)}
+    const aviso=document.createElement('div');aviso.className='nuvem-aviso-local';
+    aviso.innerHTML='<span><b>Este organizador estava desatualizado</b> — outro aparelho mudou os mesmos dados depois que ele abriu. Recarregando com o que está na nuvem; a última mudança feita aqui não foi gravada.</span>';
+    document.body.prepend(aviso);
+    setTimeout(()=>location.reload(),2500);
+  }
+  // Ao voltar para a aba (e a cada 5 min com ela visível), confere se a nuvem mudou.
+  // Mudou e não há nada desta aba por enviar: recarrega antes que alguém edite em cima
+  // de dados velhos.
+  function vigiarAbaVelha(doc){
+    let ultima=Date.now(),conferindo=false;
+    const conferir=async(forcar)=>{
+      if(document.visibilityState!=='visible'||conferindo)return;
+      if(!forcar&&Date.now()-ultima<20000)return;
+      if(doc.pendentes.length||doc.enviando)return;
+      conferindo=true;ultima=Date.now();
+      try{if(await doc.mudouNaNuvem()&&!doc.pendentes.length&&!doc.enviando)location.reload()}
+      catch{}finally{conferindo=false}
+    };
+    document.addEventListener('visibilitychange',()=>conferir(false));
+    window.addEventListener('focus',()=>conferir(false));
+    setInterval(()=>conferir(true),5*60*1000);
+  }
 
   // --- o estado das telas (o que elas guardam no localStorage) ----------------------
   const ehDoOrganizador=k=>!k.startsWith('organizador.nuvem.');
@@ -110,8 +160,11 @@ const Nuvem=(()=>{
     const definir=(k,v)=>{
       const atual=doc.dados.find(r=>r.chave===k);
       if(v===null?!atual:atual&&atual.valor===v)return;
-      doc.alterar(lista=>{const i=lista.findIndex(r=>r.chave===k);if(v===null){if(i>=0)lista.splice(i,1)}else if(i>=0)Object.assign(lista[i],{valor:v,atualizado_em:agora()});else lista.push({chave:k,valor:v,atualizado_em:agora()})});
+      const mudanca=lista=>{const i=lista.findIndex(r=>r.chave===k);if(v===null){if(i>=0)lista.splice(i,1)}else if(i>=0)Object.assign(lista[i],{valor:v,atualizado_em:agora()});else lista.push({chave:k,valor:v,atualizado_em:agora()})};
+      mudanca.chave=k; // para o envio saber se outra máquina mexeu na mesma chave
+      doc.alterar(mudanca);
     };
+    vigiarAbaVelha(doc);
     Storage.prototype.setItem=function(k,v){gravar.call(this,k,v);if(this===localStorage&&ehDoOrganizador(String(k)))definir(String(k),String(v))};
     Storage.prototype.removeItem=function(k){remover.call(this,k);if(this===localStorage&&ehDoOrganizador(String(k)))definir(String(k),null)};
   }
