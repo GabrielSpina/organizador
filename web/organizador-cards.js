@@ -41,7 +41,7 @@ toggle=function(id){
     card[bucket]=wasCompleted?card[bucket].filter(x=>x!==period):[...card[bucket],period];
   }
   if(wasCompleted)removeCompletion(card,chosen);else recordCompletion(card,chosen);
-  save();render();toast(wasCompleted?'Card voltou para a lista.':'Card movido para Concluídos.');
+  save();render();toast(wasCompleted?'Card voltou para a lista.':'Card concluído.');
 };
 const archive=document.createElement('section');
 archive.className='card archive';archive.id='archive';
@@ -49,6 +49,9 @@ archive.innerHTML='<div class="archive-head"><h2>Concluídos</h2><span class="ar
 document.querySelector('.layout').after(archive);
 const archiveNav=document.createElement('div');
 archiveNav.className='nav';archiveNav.dataset.view='archive';archiveNav.textContent='✓ Concluídos';
+// A aba saiu do menu em 10/12/2026 (pedido do Gabriel). O elemento continua existindo,
+// escondido, porque organizador-concluidos.js e outros se penduram nele.
+archiveNav.hidden=true;
 document.querySelector('.side .hint').before(archiveNav);
 const editOverlay=document.createElement('div');editOverlay.className='edit-overlay';
 editOverlay.innerHTML='<form class="edit-modal" id="editForm"><h2>Editar card</h2><p>Altere o nome e a programação do card.</p><div class="edit-field"><label for="editName">Nome</label><input id="editName" required maxlength="90"></div><div class="edit-grid"><div class="edit-field"><label for="editKind">Tipo</label><select id="editKind"><option value="once">Uma vez</option><option value="recurring">Recorrente</option></select></div><div class="edit-field"><label for="editPeriod">Frequência</label><select id="editPeriod"><option value="day">Diariamente</option><option value="week">Semanalmente</option></select></div></div><div class="edit-field" id="editDayField"><label for="editDay">Dia da semana</label><select id="editDay"><option value="1">Segunda-feira</option><option value="2">Terça-feira</option><option value="3">Quarta-feira</option><option value="4">Quinta-feira</option><option value="5">Sexta-feira</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div><div class="edit-actions"><button type="button" class="edit-cancel" id="editCancel">Cancelar</button><button class="edit-save" type="submit">Salvar alterações</button></div></form>';
