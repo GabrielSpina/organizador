@@ -1,17 +1,10 @@
 (() => {
   const app = document.querySelector('.app');
   const main = document.querySelector('.main');
-  const shape = document.querySelector('.side [data-view="shape"]');
-  if (!app || !main || !shape || document.querySelector('[data-view="live"]')) return;
-
-  const tab = document.createElement('div');
-  tab.className = 'nav';
-  tab.dataset.view = 'live';
-  tab.textContent = '● Live';
-  tab.setAttribute('role', 'button');
-  tab.setAttribute('aria-label', 'Live');
-  tab.tabIndex = 0;
-  shape.after(tab);
+  const tab = document.querySelector('.side [data-view="live"]');
+  if (!app || !main || !tab || document.querySelector('.live-page')) return;
+  const shape = document.querySelector('[data-view="shape"]');
+  if (shape && shape.nextElementSibling !== tab) shape.after(tab);
 
   const style = document.createElement('style');
   style.textContent = '.app.live-view .main > :not(.live-page){display:none!important}.live-page[hidden]{display:none}.live-page{display:grid;gap:16px}.live-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.live-tools select{font:inherit;max-width:100%;padding:8px;border:1px solid #dfe6df;background:white;border-radius:8px}.live-section{display:grid;gap:10px}.live-section h2{font-size:17px;margin:0}.live-item h3{font-size:15px;margin:0}.live-item p{margin:8px 0;overflow-wrap:anywhere}.live-meta{color:#596a5e;font-size:12px}.live-links{display:flex;gap:12px;flex-wrap:wrap}.live-links a{color:#325b40;font-size:13px}.nav[data-view=live]:before{content:none}@media(max-width:800px){.nav[data-view=live]:before{content:"●";font-size:18px}}';

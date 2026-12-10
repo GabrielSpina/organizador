@@ -14,7 +14,7 @@
     'organizador-tags.js','organizador-sort.js','organizador-mosaico.js','organizador-concluidos.js',
     'organizador-noticias.js','organizador-painel.js','organizador-descricao.js','organizador-projetos.js',
     'organizador-chats.js','organizador-shape.js','organizador-shape-semanal.js','organizador-shape-medidas.js',
-    'organizador-projetos-ordem.js','organizador-meta-hj.js','organizador-heranca.js','organizador-topo.js','organizador-live.js',
+    'organizador-projetos-ordem.js','organizador-meta-hj.js','organizador-heranca.js','organizador-topo.js','organizador-live.js?v=live-20261210-2',
   ];
   window.ORGANIZADOR={nuvem:false,servidorLocal:false};
 
