@@ -102,3 +102,7 @@ aba Chats (“Importar dados do organizador antigo”).
 O servidor só atende em `127.0.0.1` e recusa qualquer chamada que mude algo
 sem o cabeçalho `X-Organizador`. Isso impede que um site aberto no navegador
 mande o Claude executar coisas aqui.
+
+# Token
+
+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
