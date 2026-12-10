@@ -186,6 +186,7 @@ const Nuvem=(()=>{
 
   async function atender(metodo,caminho,corpo){
     let m;
+    if(caminho==='/api/live-risco'&&metodo==='GET')return resposta(await arquivo('live-risco.json').ler());
     if(caminho==='/api/estado'&&metodo==='GET'){const l=await arquivo('estado.json').obter();return resposta(Object.fromEntries(l.map(r=>[r.chave,r.valor])))}
     if((m=caminho.match(/^\/api\/estado\/(.+)$/))&&metodo==='PUT'){
       const k=decodeURIComponent(m[1]),v=corpo.valor??null;
